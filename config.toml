@@ -1,0 +1,25 @@
+# Settings for the ablation source control.
+# Change numbers here, then restart the program. No code changes needed.
+
+[motors]
+hat = 4                  # MotorHAT number -> I2C address 0x60 + hat (HAT 4 = 0x64)
+rotation_channel = 1     # M1 = rotation motor (turns the sample rod)
+translation_channel = 2  # M2 = translation motor (lead screw, moves rod left/right)
+rotation_sign = 1        # set to -1 to reverse the rotation direction
+translation_sign = 1     # set to -1 if "right" in the program moves the rod to the left
+
+[switches]
+left_gpio = 17           # BCM number of the left limit switch (physical pin 11)
+right_gpio = 27          # BCM number of the right limit switch (physical pin 13)
+type = "NO"              # "NO": COM + NO wired, switch closes to GND when hit
+                         # "NC": COM + NC wired, switch opens when hit
+
+[scan]
+rotation_speed = 50      # percent, 0-100
+translation_speed = 50   # percent, 0-100
+start_direction = "right"
+max_stroke_s = 120       # safety: stop if no switch is reached within this time
+release_timeout_s = 3    # safety: after reversing, the switch must release within this time
+jog_time_s = 1.0         # how long one click on a jog button moves the rod
+poll_interval_s = 0.02   # how often the switches are read (s)
+debounce_samples = 3     # switch must read the same this many times in a row

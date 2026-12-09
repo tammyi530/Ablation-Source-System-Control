@@ -1,0 +1,272 @@
+"""Scan logic: rotate the rod and move it back and forth between the limit switches.
+
+Left switch hit  -> translation moves right.
+Right switch hit -> translation moves left.
+
+Safety stops (mode becomes "error", all motors stop):
+  * both switches hit at the same time (wiring fault)
+  * no switch reached within max_stroke_s (switch broken / not connected)
+  * after reversing, the switch does not release within release_timeout_s
+    (the translation direction is wrong -> flip translation_sign in config.toml)
+"""
+
+import threading
+import time
+
+
+class Controller:
+    def __init__(self, rig, cfg, clock=time.monotonic):
+        self.rig = rig
+        self.cfg = cfg
+        self.clock = clock
+        self._lock = threading.Lock()
+
+        self.mode = "idle"            # idle / scan / jog / error
+        self.rotation_on = False
+        self.direction = None         # "left" / "right" / None
+        self.error = ""
+        self.strokes = 0
+        self.rotation_speed = cfg.rotation_speed
+        self.translation_speed = cfg.translation_speed
+
+        self.left = False             # debounced switch states
+        self.right = False
+        self._hist = []
+        self._stroke_start = 0.0
+        self._reversed_from = None    # switch we just reversed away from
+        self._reverse_time = 0.0
+        self._jog_end = 0.0
+
+        self._thread = None
+        self._running = False
+
+    # ---------- commands (safe to call from the GUI) ----------
+
+    def start_scan(self):
+        with self._lock:
+            if self.mode == "error":
+                return False
+            now = self.clock()
+            if self.left and self.right:
+                self._fail("Both limit switches are hit. Check the wiring.")
+                return False
+            if self.left:
+                self.direction = "right"
+                self._mark_reverse("left", now)
+            elif self.right:
+                self.direction = "left"
+                self._mark_reverse("right", now)
+            else:
+                self.direction = self.cfg.start_direction
+                self._reversed_from = None
+            self._stroke_start = now
+            self.mode = "scan"
+            self.rotation_on = True
+            self._apply()
+            return True
+
+    def stop(self):
+        with self._lock:
+            if self.mode != "error":
+                self.mode = "idle"
+            self.rotation_on = False
+            self.direction = None
+            self._apply()
+
+    def jog(self, direction):
+        """Move the rod a short time (jog_time_s) in one direction. Only when idle."""
+        with self._lock:
+            if self.mode not in ("idle", "jog"):
+                return False
+            if (direction == "left" and self.left) or (direction == "right" and self.right):
+                return False  # already at that switch
+            self.mode = "jog"
+            self.direction = direction
+            # a switch that is hit now is behind us: it must release, not count as wrong way
+            self._reversed_from = "left" if self.left else "right" if self.right else None
+            self._jog_end = self.clock() + self.cfg.jog_time_s
+            self._apply()
+            return True
+
+    def set_rotation_on(self, on):
+        with self._lock:
+            if self.mode == "error":
+                return
+            self.rotation_on = bool(on)
+            self._apply()
+
+    def set_speeds(self, rotation=None, translation=None):
+        with self._lock:
+            if rotation is not None:
+                self.rotation_speed = max(0.0, min(100.0, float(rotation)))
+            if translation is not None:
+                self.translation_speed = max(0.0, min(100.0, float(translation)))
+            self._apply()
+
+    def reset_error(self):
+        with self._lock:
+            if self.mode == "error":
+                self.mode = "idle"
+                self.error = ""
+                self.direction = None
+                self.rotation_on = False
+                self._apply()
+
+    def status(self):
+        with self._lock:
+            return {
+                "mode": self.mode,
+                "direction": self.direction,
+                "rotation_on": self.rotation_on,
+                "left": self.left,
+                "right": self.right,
+                "strokes": self.strokes,
+                "error": self.error,
+                "rotation_speed": self.rotation_speed,
+                "translation_speed": self.translation_speed,
+            }
+
+    # ---------- background loop ----------
+
+    def start_thread(self):
+        self._running = True
+        self._thread = threading.Thread(target=self._loop, daemon=True)
+        self._thread.start()
+
+    def shutdown(self):
+        self._running = False
+        if self._thread:
+            self._thread.join(timeout=2)
+        with self._lock:
+            self.mode = "idle"
+            self.rotation_on = False
+            self.direction = None
+            self._apply()
+        self.rig.close()
+
+    def _loop(self):
+        while self._running:
+            try:
+                self.step()
+            except Exception as exc:  # never leave motors running on a crash
+                with self._lock:
+                    self._fail(f"Internal error: {exc}")
+            time.sleep(self.cfg.poll_interval_s)
+
+    def step(self):
+        """One control cycle: read switches, decide, set motors."""
+        raw = self.rig.read_switches()
+        with self._lock:
+            now = self.clock()
+            self._debounce(raw)
+
+            if self.mode == "error":
+                return
+
+            if self.left and self.right:
+                self._fail("Both limit switches are hit. Check the wiring.")
+                return
+
+            if self.mode == "scan":
+                self._scan_step(now)
+            elif self.mode == "jog":
+                side = self._wrong_way()
+                if side:
+                    self._fail_wrong_way(side)
+                elif (self.direction == "left" and self.left) or (
+                    self.direction == "right" and self.right
+                ):
+                    self.mode = "idle"
+                    self.direction = None
+                    self._apply()
+                elif now >= self._jog_end:
+                    self.mode = "idle"
+                    self.direction = None
+                    self._apply()
+
+    def _wrong_way(self):
+        """True if the rod hit the switch BEHIND it (moving away from it should not hit it)."""
+        if self.direction == "right" and self.left and self._reversed_from != "left":
+            return "left"
+        if self.direction == "left" and self.right and self._reversed_from != "right":
+            return "right"
+        return None
+
+    def _fail_wrong_way(self, side):
+        self._fail(
+            f"Moving {self.direction} but the {side} switch was hit. "
+            "The translation direction is the wrong way round: "
+            "set translation_sign to the other value (1 / -1) in config.toml."
+        )
+
+    def _scan_step(self, now):
+        side = self._wrong_way()
+        if side:
+            self._fail_wrong_way(side)
+            return
+        if self.direction == "left" and self.left:
+            self.direction = "right"
+            self.strokes += 1
+            self._mark_reverse("left", now)
+            self._apply()
+        elif self.direction == "right" and self.right:
+            self.direction = "left"
+            self.strokes += 1
+            self._mark_reverse("right", now)
+            self._apply()
+
+        if self._reversed_from:
+            still_hit = self.left if self._reversed_from == "left" else self.right
+            if not still_hit:
+                self._reversed_from = None
+            elif now - self._reverse_time > self.cfg.release_timeout_s:
+                self._fail(
+                    f"The {self._reversed_from} switch stays hit after reversing. "
+                    "The translation direction is probably the wrong way round: "
+                    "set translation_sign to the other value (1 / -1) in config.toml."
+                )
+                return
+
+        if now - self._stroke_start > self.cfg.max_stroke_s:
+            self._fail(
+                f"No limit switch reached within {self.cfg.max_stroke_s:.0f} s. "
+                "Check the switch wiring, or raise max_stroke_s if the stroke is just slow."
+            )
+
+    # ---------- helpers (call with lock held) ----------
+
+    def _mark_reverse(self, side, now):
+        self._reversed_from = side
+        self._reverse_time = now
+        self._stroke_start = now
+
+    def _debounce(self, raw):
+        n = max(1, self.cfg.debounce_samples)
+        self._hist.append(tuple(raw))
+        if len(self._hist) > n:
+            self._hist.pop(0)
+        if len(self._hist) == n:
+            if all(h[0] == self._hist[0][0] for h in self._hist):
+                self.left = self._hist[0][0]
+            if all(h[1] == self._hist[0][1] for h in self._hist):
+                self.right = self._hist[0][1]
+
+    def _fail(self, msg):
+        self.mode = "error"
+        self.error = msg
+        self.rotation_on = False
+        self.direction = None
+        self._apply()
+        print("ERROR:", msg, flush=True)
+
+    def _apply(self):
+        cfg = self.cfg
+        rot = cfg.rotation_sign * self.rotation_speed / 100 if self.rotation_on else 0.0
+        if self.direction == "right":
+            trans = cfg.translation_sign * self.translation_speed / 100
+        elif self.direction == "left":
+            trans = -cfg.translation_sign * self.translation_speed / 100
+        else:
+            trans = 0.0
+        self.rig.set_rotation(rot)
+        self.rig.set_translation(trans)
