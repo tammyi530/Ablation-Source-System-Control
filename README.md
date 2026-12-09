@@ -21,13 +21,13 @@ All settings (HAT, channels, GPIO pins, speeds, directions) are in `config.toml`
 
 ```
 cd ~
-git clone https://github.com/tammyi530/ablation-source-system-control.git
+git clone https://github.com/tammyi530/Ablation-Source-System-Control.git
 ```
 
 ## Update and run
 
 ```
-cd ~/ablation-source-system-control
+cd ~/Ablation-Source-System-Control
 git pull
 /home/valvepi/stepper/venv/bin/python3 tools/hw_test.py   # first: hardware check
 /home/valvepi/stepper/venv/bin/python3 run.py             # the control window
