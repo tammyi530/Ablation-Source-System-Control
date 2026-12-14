@@ -137,3 +137,42 @@ def test_error_reset():
     assert ctrl.status()["mode"] == "error"
     ctrl.reset_error()
     assert ctrl.status()["mode"] == "idle" and ctrl.status()["error"] == ""
+
+
+def test_override_ignores_switches_and_stops_by_time():
+    ctrl, rig, clock = make(start=9.0, translation_speed=100, override_max_s=4)
+    run(ctrl, clock, 0.1)
+    assert ctrl.start_override("right")
+    run(ctrl, clock, 2)
+    s = ctrl.status()
+    assert s["mode"] == "override" and s["right"]  # switch hit, still moving
+    assert rig.x > 10 and rig.translation != 0
+    run(ctrl, clock, 3)
+    assert ctrl.status()["mode"] == "idle" and rig.translation == 0
+
+
+def test_override_stop_and_no_limit():
+    ctrl, rig, clock = make(start=5.0, translation_speed=100, override_max_s=0)
+    run(ctrl, clock, 0.1)
+    ctrl.start_override("left")
+    run(ctrl, clock, 30)
+    assert ctrl.status()["mode"] == "override"
+    ctrl.stop()
+    assert ctrl.status()["mode"] == "idle" and rig.translation == 0
+
+
+def test_override_not_allowed_while_scanning():
+    ctrl, rig, clock = make()
+    run(ctrl, clock, 0.1)
+    ctrl.start_scan()
+    assert not ctrl.start_override("left")
+    assert ctrl.status()["mode"] == "scan"
+
+
+def test_override_ignores_both_switches_fault():
+    ctrl, rig, clock = make(override_max_s=5)
+    run(ctrl, clock, 0.1)
+    ctrl.start_override("right")
+    rig.read_switches = lambda: (True, True)
+    run(ctrl, clock, 1)
+    assert ctrl.status()["mode"] == "override"

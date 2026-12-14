@@ -23,6 +23,7 @@ class Config:
     max_stroke_s: float = 120
     release_timeout_s: float = 3
     jog_time_s: float = 1.0
+    override_max_s: float = 10
     poll_interval_s: float = 0.02
     debounce_samples: int = 3
 
@@ -46,6 +47,7 @@ def load(path=DEFAULT_PATH):
         max_stroke_s=float(sc.get("max_stroke_s", 120)),
         release_timeout_s=float(sc.get("release_timeout_s", 3)),
         jog_time_s=float(sc.get("jog_time_s", 1.0)),
+        override_max_s=float(sc.get("override_max_s", 10)),
         poll_interval_s=float(sc.get("poll_interval_s", 0.02)),
         debounce_samples=int(sc.get("debounce_samples", 3)),
     )
@@ -70,6 +72,8 @@ def validate(cfg):
         raise ValueError('switch type must be "NO" or "NC"')
     if cfg.start_direction not in ("left", "right"):
         raise ValueError('start_direction must be "left" or "right"')
+    if cfg.override_max_s < 0:
+        raise ValueError("override_max_s must be >= 0")
     for name in ("rotation_speed", "translation_speed"):
         if not 0 <= getattr(cfg, name) <= 100:
             raise ValueError(f"{name} must be 0..100")

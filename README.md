@@ -45,6 +45,10 @@ The program stops both motors and shows an error when:
 
 Press **STOP** or **Esc** at any time. Closing the window also stops the motors.
 
+## Override (switches ignored)
+
+Tick **Enable** in the *Override* box, then press **Move left** or **Move right**. The translation motor moves in that direction and the limit switches are **ignored** (no reversing, no safety stops) until you press **STOP / Esc** or `override_max_s` (default 10 s, 0 = no limit) runs out. Watch the rod: nothing stops it at the end of travel.
+
 ## Tests
 
 ```

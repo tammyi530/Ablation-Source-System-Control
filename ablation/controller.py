@@ -21,7 +21,7 @@ class Controller:
         self.clock = clock
         self._lock = threading.Lock()
 
-        self.mode = "idle"            # idle / scan / jog / error
+        self.mode = "idle"            # idle / scan / jog / override / error
         self.rotation_on = False
         self.direction = None         # "left" / "right" / None
         self.error = ""
@@ -36,6 +36,7 @@ class Controller:
         self._reversed_from = None    # switch we just reversed away from
         self._reverse_time = 0.0
         self._jog_end = 0.0
+        self._override_end = None
 
         self._thread = None
         self._running = False
@@ -85,6 +86,23 @@ class Controller:
             # a switch that is hit now is behind us: it must release, not count as wrong way
             self._reversed_from = "left" if self.left else "right" if self.right else None
             self._jog_end = self.clock() + self.cfg.jog_time_s
+            self._apply()
+            return True
+
+    def start_override(self, direction):
+        """Move left/right IGNORING the limit switches, until STOP (or override_max_s).
+
+        Only from idle/jog/override. The operator is responsible for the end of travel.
+        """
+        if direction not in ("left", "right"):
+            return False
+        with self._lock:
+            if self.mode not in ("idle", "jog", "override"):
+                return False
+            self.mode = "override"
+            self.direction = direction
+            limit = self.cfg.override_max_s
+            self._override_end = self.clock() + limit if limit > 0 else None
             self._apply()
             return True
 
@@ -161,6 +179,14 @@ class Controller:
             self._debounce(raw)
 
             if self.mode == "error":
+                return
+
+            if self.mode == "override":
+                # switches are ignored on purpose; only the time limit applies
+                if self._override_end is not None and now >= self._override_end:
+                    self.mode = "idle"
+                    self.direction = None
+                    self._apply()
                 return
 
             if self.left and self.right:

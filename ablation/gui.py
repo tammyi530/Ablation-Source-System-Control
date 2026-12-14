@@ -62,12 +62,38 @@ class App:
         tk.Checkbutton(man, text="Rotation on", variable=self.rot_var,
                        command=lambda: ctrl.set_rotation_on(self.rot_var.get())).pack(side="left", **pad)
 
+        # --- override: move while IGNORING the limit switches ---
+        ov = tk.LabelFrame(root, text="Override – limit switches IGNORED (stop with STOP / Esc)",
+                           fg="#c60")
+        ov.pack(fill="x", **pad)
+        self.ov_enable = tk.BooleanVar(value=False)
+        tk.Checkbutton(ov, text="Enable", variable=self.ov_enable,
+                       command=self._ov_toggle).pack(side="left", **pad)
+        self.ov_left = tk.Button(ov, text="◀ Move left", bg="#f90", state="disabled",
+                                 command=lambda: ctrl.start_override("left"))
+        self.ov_left.pack(side="left", **pad)
+        self.ov_right = tk.Button(ov, text="Move right ▶", bg="#f90", state="disabled",
+                                  command=lambda: ctrl.start_override("right"))
+        self.ov_right.pack(side="left", **pad)
+        limit = ctrl.cfg.override_max_s
+        tk.Label(ov, text=f"(auto-stop after {limit:g} s)" if limit > 0 else "(no time limit)"
+                 ).pack(side="left", **pad)
+
         self.refresh()
+
+    def _ov_toggle(self):
+        state = "normal" if self.ov_enable.get() else "disabled"
+        self.ov_left.config(state=state)
+        self.ov_right.config(state=state)
+        if not self.ov_enable.get() and self.ctrl.status()["mode"] == "override":
+            self.ctrl.stop()
 
     def refresh(self):
         s = self.ctrl.status()
-        colors = {"idle": "gray30", "scan": "green4", "jog": "blue", "error": "red"}
-        text = {"idle": "STOPPED", "scan": "SCANNING", "jog": "JOGGING", "error": "ERROR"}
+        colors = {"idle": "gray30", "scan": "green4", "jog": "blue", "override": "#c60",
+                  "error": "red"}
+        text = {"idle": "STOPPED", "scan": "SCANNING", "jog": "JOGGING",
+                "override": "OVERRIDE (switches ignored)", "error": "ERROR"}
         self.mode_lbl.config(text=text[s["mode"]], fg=colors[s["mode"]])
         self.left_led.config(bg="red" if s["left"] else "gray80")
         self.right_led.config(bg="red" if s["right"] else "gray80")
