@@ -192,3 +192,65 @@ def test_start_direction_on_switch_moves_away():
     run(ctrl, clock, 0.1)
     ctrl.start_scan("left")  # already at the left switch -> must go right
     assert ctrl.status()["direction"] == "right"
+
+
+class NoisyRig(SimRig):
+    """While a switch is really hit, each read only shows 'hit' with probability p
+    (what motor noise does to an NC switch with a weak pull-up)."""
+
+    def __init__(self, p=0.4, seed=1, **kw):
+        import random
+        super().__init__(**kw)
+        self.p = p
+        self.rng = random.Random(seed)
+
+    def read_switches(self):
+        left, right = super().read_switches()
+        return (left and self.rng.random() < self.p,
+                right and self.rng.random() < self.p)
+
+
+def test_scan_reverses_with_flickering_switches():
+    clock = FakeClock()
+    cfg = Config(translation_speed=100, max_stroke_s=60, debounce_samples=5, hit_samples=2)
+    rig = NoisyRig(p=0.4, length=10, speed=1.0, start=5.0, clock=clock)
+    ctrl = Controller(rig, cfg, clock=clock)
+    run(ctrl, clock, 0.1)
+    ctrl.start_scan("right")
+    xs = []
+    for _ in range(4000):
+        clock.t += 0.02
+        ctrl.step()
+        xs.append(rig.x)
+    s = ctrl.status()
+    assert s["mode"] == "scan", s["error"]
+    assert s["strokes"] >= 6
+    assert -0.5 < min(xs) and max(xs) < 10.5  # reverses before the mechanical end
+
+
+def test_free_switch_needs_full_window_to_release():
+    ctrl, rig, clock = make(debounce_samples=5, hit_samples=2)
+    seq = [(True, False), (False, False), (True, False)] + [(False, False)] * 5
+    it = iter(seq)
+    rig.read_switches = lambda: next(it)
+    states = []
+    for _ in seq:
+        clock.t += 0.02
+        ctrl.step()
+        states.append(ctrl.status()["left"])
+    assert states[4] is True          # 2 hits within the 5-read window -> hit
+    assert states[-1] is False        # released after 5 free reads in a row
+
+
+def test_scan_with_very_flickering_switches_no_false_wrong_way():
+    for seed in (1, 2, 3):
+        clock = FakeClock()
+        cfg = Config(translation_speed=100, max_stroke_s=60, debounce_samples=5, hit_samples=2)
+        rig = NoisyRig(p=0.2, seed=seed, length=10, speed=1.0, start=5.0, clock=clock)
+        ctrl = Controller(rig, cfg, clock=clock)
+        run(ctrl, clock, 0.1)
+        ctrl.start_scan("right")
+        run(ctrl, clock, 100)
+        s = ctrl.status()
+        assert s["mode"] == "scan", s["error"]
+        assert s["strokes"] >= 8

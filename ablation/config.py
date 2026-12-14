@@ -25,7 +25,8 @@ class Config:
     jog_time_s: float = 1.0
     override_max_s: float = 10
     poll_interval_s: float = 0.02
-    debounce_samples: int = 3
+    debounce_samples: int = 5
+    hit_samples: int = 2
 
 
 def load(path=DEFAULT_PATH):
@@ -49,7 +50,8 @@ def load(path=DEFAULT_PATH):
         jog_time_s=float(sc.get("jog_time_s", 1.0)),
         override_max_s=float(sc.get("override_max_s", 10)),
         poll_interval_s=float(sc.get("poll_interval_s", 0.02)),
-        debounce_samples=int(sc.get("debounce_samples", 3)),
+        debounce_samples=int(sc.get("debounce_samples", 5)),
+        hit_samples=int(sc.get("hit_samples", 2)),
     )
     validate(cfg)
     return cfg

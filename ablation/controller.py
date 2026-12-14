@@ -34,6 +34,7 @@ class Controller:
         self._hist = []
         self._stroke_start = 0.0
         self._reversed_from = None    # switch we just reversed away from
+        self._released = True
         self._reverse_time = 0.0
         self._jog_end = 0.0
         self._override_end = None
@@ -246,10 +247,10 @@ class Controller:
             self._mark_reverse("right", now)
             self._apply()
 
-        if self._reversed_from:
+        if self._reversed_from and not self._released:
             still_hit = self.left if self._reversed_from == "left" else self.right
             if not still_hit:
-                self._reversed_from = None
+                self._released = True  # keep _reversed_from for the rest of this stroke
             elif now - self._reverse_time > self.cfg.release_timeout_s:
                 self._fail(
                     f"The {self._reversed_from} switch stays hit after reversing. "
@@ -267,20 +268,32 @@ class Controller:
     # ---------- helpers (call with lock held) ----------
 
     def _mark_reverse(self, side, now):
-        self._reversed_from = side
+        self._reversed_from = side      # the switch behind us for this whole stroke
+        self._released = False
         self._reverse_time = now
         self._stroke_start = now
 
     def _debounce(self, raw):
+        """Filter the switch readings over the last `debounce_samples` reads.
+
+        Asymmetric on purpose: with NC wiring the "hit" state is the weak one
+        (only the pull-up holds the line), so motor noise makes it flicker.
+          * becomes HIT  when at least `hit_samples` of the window read hit
+          * becomes FREE only when the whole window reads free
+        """
         n = max(1, self.cfg.debounce_samples)
+        k = max(1, min(self.cfg.hit_samples, n))
         self._hist.append(tuple(raw))
         if len(self._hist) > n:
             self._hist.pop(0)
-        if len(self._hist) == n:
-            if all(h[0] == self._hist[0][0] for h in self._hist):
-                self.left = self._hist[0][0]
-            if all(h[1] == self._hist[0][1] for h in self._hist):
-                self.right = self._hist[0][1]
+        if len(self._hist) < n:
+            return
+        for i, name in ((0, "left"), (1, "right")):
+            hits = sum(1 for h in self._hist if h[i])
+            if not getattr(self, name) and hits >= k:
+                setattr(self, name, True)
+            elif getattr(self, name) and hits == 0:
+                setattr(self, name, False)
 
     def _fail(self, msg):
         self.mode = "error"

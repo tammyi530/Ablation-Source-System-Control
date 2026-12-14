@@ -23,4 +23,6 @@ release_timeout_s = 3    # safety: after reversing, the switch must release with
 jog_time_s = 1.0         # how long one click on a jog button moves the rod
 override_max_s = 10      # override (switches ignored): auto-stop after this time, 0 = no limit
 poll_interval_s = 0.02   # how often the switches are read (s)
-debounce_samples = 5     # switch must read the same this many times in a row (5 x 20 ms = 100 ms)
+debounce_samples = 5     # switch filter window: last 5 reads (5 x 20 ms = 100 ms)
+hit_samples = 2          # switch counts as HIT if at least this many reads in the window are hit
+                         # (it counts as FREE again only when all reads in the window are free)
