@@ -35,6 +35,7 @@ class Controller:
         self._stroke_start = 0.0
         self._reversed_from = None    # switch we just reversed away from
         self._released = True
+        self._scan_reversals = 0
         self._reverse_time = 0.0
         self._jog_end = 0.0
         self._override_end = None
@@ -67,6 +68,7 @@ class Controller:
                 self.direction = direction or self.cfg.start_direction
                 self._reversed_from = None
             self._stroke_start = now
+            self._scan_reversals = 0
             self.mode = "scan"
             self.rotation_on = True
             self._apply()
@@ -239,11 +241,13 @@ class Controller:
         if self.direction == "left" and self.left:
             self.direction = "right"
             self.strokes += 1
+            self._scan_reversals += 1
             self._mark_reverse("left", now)
             self._apply()
         elif self.direction == "right" and self.right:
             self.direction = "left"
             self.strokes += 1
+            self._scan_reversals += 1
             self._mark_reverse("right", now)
             self._apply()
 
@@ -252,11 +256,22 @@ class Controller:
             if not still_hit:
                 self._released = True  # keep _reversed_from for the rest of this stroke
             elif now - self._reverse_time > self.cfg.release_timeout_s:
-                self._fail(
-                    f"The {self._reversed_from} switch stays hit after reversing. "
-                    "The translation direction is probably the wrong way round: "
-                    "set translation_sign to the other value (1 / -1) in config.toml."
-                )
+                side = self._reversed_from
+                if self._scan_reversals >= 2:
+                    # direction already proven by earlier reversals in this scan
+                    self._fail(
+                        f"The {side} switch stays hit {self.cfg.release_timeout_s:g} s after "
+                        "reversing, although the direction worked before. The rod is probably "
+                        f"stuck at the {side} end (pushed too far past the switch), or the "
+                        f"{side} switch lever is stuck. Check the mechanics; a lower translation "
+                        "speed or moving the switch a bit inwards helps."
+                    )
+                else:
+                    self._fail(
+                        f"The {side} switch stays hit after reversing. The rod is stuck, or the "
+                        "translation direction is the wrong way round (then set translation_sign "
+                        "to the other value, 1 / -1, in config.toml)."
+                    )
                 return
 
         if now - self._stroke_start > self.cfg.max_stroke_s:

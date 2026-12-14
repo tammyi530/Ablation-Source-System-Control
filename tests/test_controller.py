@@ -254,3 +254,17 @@ def test_scan_with_very_flickering_switches_no_false_wrong_way():
         s = ctrl.status()
         assert s["mode"] == "scan", s["error"]
         assert s["strokes"] >= 8
+
+
+def test_stuck_switch_after_good_strokes_gives_mechanics_message():
+    ctrl, rig, clock = make(translation_speed=100, release_timeout_s=3)
+    run(ctrl, clock, 0.1)
+    ctrl.start_scan("right")
+    run(ctrl, clock, 40)                      # several good reversals
+    assert ctrl.status()["strokes"] >= 3
+    real = rig.read_switches
+    rig.read_switches = lambda: (real()[0], True)   # right switch now stuck hit
+    run(ctrl, clock, 30)
+    s = ctrl.status()
+    assert s["mode"] == "error" and "stuck" in s["error"]
+    assert "worked before" in s["error"]
