@@ -4,7 +4,7 @@ Control software for the laser ablation source (Raspberry Pi 3B+ "ValvePi" + Ada
 
 - **Rotation motor** (HAT 4, M1) turns the sample rod.
 - **Translation motor** (HAT 4, M2) drives the lead screw and moves the rod left/right.
-- **Limit switches** (Omron SS-5GLT, COM + NO): left switch → move right, right switch → move left.
+- **Limit switches** (Omron SS-5GLT, COM + NC): left switch → move right, right switch → move left.
 
 All settings (HAT, channels, GPIO pins, speeds, directions) are in `config.toml`.
 
@@ -14,8 +14,8 @@ All settings (HAT, channels, GPIO pins, speeds, directions) are in `config.toml`
 |---|---|
 | Motors | Front panel connector **4/5**, top 4 pins → HAT 4 M1 (rotation) + M2 (translation) |
 | Motor power | **12 V**, jack below connector 4/5 (center +) |
-| Left switch | COM → GPIO 17 (pin 11), NO → GND (pin 9) |
-| Right switch | COM → GPIO 27 (pin 13), NO → GND (pin 14) |
+| Left switch | COM → GPIO 17 (pin 11), NC → GND (pin 9) |
+| Right switch | COM → GPIO 27 (pin 13), NC → GND (pin 14) |
 
 ## Install on the Pi (once)
 

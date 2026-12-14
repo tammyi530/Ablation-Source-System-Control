@@ -11,8 +11,8 @@ translation_sign = 1     # set to -1 if "right" in the program moves the rod to 
 [switches]
 left_gpio = 17           # BCM number of the left limit switch (physical pin 11)
 right_gpio = 27          # BCM number of the right limit switch (physical pin 13)
-type = "NO"              # "NO": COM + NO wired, switch closes to GND when hit
-                         # "NC": COM + NC wired, switch opens when hit
+type = "NC"              # "NC": COM + NC wired, switch opens when hit (safer: broken wire = stop)
+                         # "NO": COM + NO wired, switch closes to GND when hit
 
 [scan]
 rotation_speed = 50      # percent, 0-100
@@ -22,4 +22,4 @@ max_stroke_s = 120       # safety: stop if no switch is reached within this time
 release_timeout_s = 3    # safety: after reversing, the switch must release within this time
 jog_time_s = 1.0         # how long one click on a jog button moves the rod
 poll_interval_s = 0.02   # how often the switches are read (s)
-debounce_samples = 3     # switch must read the same this many times in a row
+debounce_samples = 5     # switch must read the same this many times in a row (5 x 20 ms = 100 ms)
