@@ -35,10 +35,19 @@ class App:
         btns = tk.Frame(root)
         btns.pack(fill="x", **pad)
         tk.Button(btns, text="START scan", bg="#3a3", fg="white", font=("Sans", 12, "bold"),
-                  command=ctrl.start_scan, width=12).pack(side="left", **pad)
+                  command=lambda: ctrl.start_scan(self.start_dir.get()), width=12
+                  ).pack(side="left", **pad)
         tk.Button(btns, text="STOP (Esc)", bg="#c22", fg="white", font=("Sans", 12, "bold"),
                   command=ctrl.stop, width=12).pack(side="left", **pad)
         tk.Button(btns, text="Reset error", command=ctrl.reset_error).pack(side="left", **pad)
+
+        # --- start direction for the first stroke ---
+        sd = tk.Frame(root)
+        sd.pack(fill="x", **pad)
+        tk.Label(sd, text="Start direction:").pack(side="left", **pad)
+        self.start_dir = tk.StringVar(value=ctrl.cfg.start_direction)
+        tk.Radiobutton(sd, text="◀ left", variable=self.start_dir, value="left").pack(side="left")
+        tk.Radiobutton(sd, text="right ▶", variable=self.start_dir, value="right").pack(side="left")
 
         # --- speeds ---
         sp = tk.LabelFrame(root, text="Speed (%)")

@@ -176,3 +176,19 @@ def test_override_ignores_both_switches_fault():
     rig.read_switches = lambda: (True, True)
     run(ctrl, clock, 1)
     assert ctrl.status()["mode"] == "override"
+
+
+def test_start_direction_can_be_chosen():
+    ctrl, rig, clock = make(start=5.0, start_direction="right", translation_speed=100)
+    run(ctrl, clock, 0.1)
+    assert ctrl.start_scan("left")
+    assert ctrl.status()["direction"] == "left"
+    run(ctrl, clock, 2)
+    assert rig.x < 4
+
+
+def test_start_direction_on_switch_moves_away():
+    ctrl, rig, clock = make(start=0.0, translation_speed=100)
+    run(ctrl, clock, 0.1)
+    ctrl.start_scan("left")  # already at the left switch -> must go right
+    assert ctrl.status()["direction"] == "right"

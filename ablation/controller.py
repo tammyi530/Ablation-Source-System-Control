@@ -43,7 +43,12 @@ class Controller:
 
     # ---------- commands (safe to call from the GUI) ----------
 
-    def start_scan(self):
+    def start_scan(self, direction=None):
+        """Start scanning. direction = "left"/"right" for the first stroke
+        (None = start_direction from config.toml). If the rod already sits on a
+        switch, it always starts away from that switch."""
+        if direction not in (None, "left", "right"):
+            return False
         with self._lock:
             if self.mode == "error":
                 return False
@@ -58,7 +63,7 @@ class Controller:
                 self.direction = "left"
                 self._mark_reverse("right", now)
             else:
-                self.direction = self.cfg.start_direction
+                self.direction = direction or self.cfg.start_direction
                 self._reversed_from = None
             self._stroke_start = now
             self.mode = "scan"
