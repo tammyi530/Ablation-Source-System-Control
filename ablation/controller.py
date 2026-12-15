@@ -41,6 +41,7 @@ class Controller:
         self._override_end = None
         self._kick_until = 0.0
         self._pause_until = 0.0
+        self._behind_hit_since = None
         self._last_dir = None
 
         self._thread = None
@@ -285,6 +286,24 @@ class Controller:
                     )
                 return
 
+        # switch BEHIND the rod hit again after it had released: the rod did not get away
+        # (jammed at that end). Short flickers are fine, a sustained hit is not.
+        if self._reversed_from and self._released:
+            behind_hit = self.left if self._reversed_from == "left" else self.right
+            if not behind_hit:
+                self._behind_hit_since = None
+            elif self._behind_hit_since is None:
+                self._behind_hit_since = now
+            elif now - self._behind_hit_since > self.cfg.release_timeout_s:
+                side = self._reversed_from
+                self._fail(
+                    f"The {side} switch is hit again and stays hit, although the rod should be "
+                    f"moving away from it. The rod is probably jammed at the {side} end. "
+                    "Lower the translation speed (e.g. 60-70 %) or move the switch a bit "
+                    "inwards so the rod has room to stop."
+                )
+                return
+
         if now - self._stroke_start > self.cfg.max_stroke_s:
             self._fail(
                 f"No limit switch reached within {self.cfg.max_stroke_s:.0f} s. "
@@ -294,6 +313,7 @@ class Controller:
     # ---------- helpers (call with lock held) ----------
 
     def _mark_reverse(self, side, now, pause=False):
+        self._behind_hit_since = None
         if pause and self.cfg.reverse_pause_s > 0:
             self._pause_until = now + self.cfg.reverse_pause_s
         self._reversed_from = side      # the switch behind us for this whole stroke

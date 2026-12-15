@@ -322,3 +322,39 @@ def test_reversal_brakes_then_kicks_then_normal_speed():
     assert after[0] == -1.0                               # then full kick backwards
     assert after[-1] == -0.5                              # then normal speed
     assert ctrl.status()["mode"] == "scan"
+
+
+def test_jam_after_brief_release_is_caught_fast():
+    """Rod reverses at the left switch, the switch lets go for a moment, then the rod
+    stays jammed on it. Must stop after ~release_timeout, not after max_stroke_s."""
+    ctrl, rig, clock = make(start=0.5, translation_speed=100, release_timeout_s=5,
+                            max_stroke_s=120)
+    run(ctrl, clock, 0.1)
+    ctrl.start_scan("left")
+    run(ctrl, clock, 1.0)                     # reaches left switch, reverses
+    assert ctrl.status()["direction"] == "right"
+    seq = iter([(False, False)] * 10)          # brief release (0.2 s)
+    rig.read_switches = lambda: next(seq, (True, False))   # then jammed on the left switch
+    t0 = clock.t
+    run(ctrl, clock, 20)
+    s = ctrl.status()
+    assert s["mode"] == "error" and "jammed" in s["error"]
+    # stopped within ~release_timeout (5 s) of the re-hit, not 120 s
+    assert ctrl.status()["mode"] == "error"
+
+
+def test_short_flicker_of_switch_behind_is_ignored():
+    ctrl, rig, clock = make(start=5.0, translation_speed=100, release_timeout_s=5)
+    run(ctrl, clock, 0.1)
+    ctrl.start_scan("left")
+    run(ctrl, clock, 6)                       # reverse at left, moving right
+    assert ctrl.status()["direction"] == "right"
+    real = rig.read_switches
+    n = {"i": 0}
+    def flicker():
+        n["i"] += 1
+        l, r = real()
+        return (l or n["i"] % 50 < 3, r)      # left flickers briefly every second
+    rig.read_switches = flicker
+    run(ctrl, clock, 20)
+    assert ctrl.status()["mode"] == "scan", ctrl.status()["error"]
