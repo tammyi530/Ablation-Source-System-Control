@@ -268,3 +268,37 @@ def test_stuck_switch_after_good_strokes_gives_mechanics_message():
     s = ctrl.status()
     assert s["mode"] == "error" and "stuck" in s["error"]
     assert "worked before" in s["error"]
+
+
+def _sticky_scan(kick_speed, seconds=80):
+    clock = FakeClock()
+    cfg = Config(translation_speed=50, max_stroke_s=60, release_timeout_s=5,
+                 kick_speed=kick_speed, kick_time_s=0.5)
+    rig = SimRig(length=10, speed=1.0, start=5.0, clock=clock, breakaway=0.8)
+    ctrl = Controller(rig, cfg, clock=clock)
+    run(ctrl, clock, 0.1)
+    ctrl.start_scan("right")
+    run(ctrl, clock, seconds)
+    return ctrl.status(), rig
+
+
+def test_sticky_screw_fails_without_kick():
+    s, rig = _sticky_scan(kick_speed=0)
+    assert s["mode"] == "error"        # motor at 50 % never breaks away
+
+
+def test_sticky_screw_scans_with_kick():
+    s, rig = _sticky_scan(kick_speed=100)   # 80 s at 50 % = ~4 strokes of 20 s
+    assert s["mode"] == "scan", s["error"]
+    assert s["strokes"] >= 3
+
+
+def test_kick_lasts_kick_time_then_normal_speed():
+    ctrl, rig, clock = make(translation_speed=40, kick_speed=100, kick_time_s=0.5)
+    run(ctrl, clock, 0.1)
+    ctrl.start_scan("right")
+    assert rig.translation == 1.0
+    run(ctrl, clock, 0.3)
+    assert rig.translation == 1.0
+    run(ctrl, clock, 0.4)
+    assert abs(rig.translation - 0.4) < 1e-9

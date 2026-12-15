@@ -21,7 +21,9 @@ class Config:
     translation_speed: float = 50
     start_direction: str = "right"
     max_stroke_s: float = 120
-    release_timeout_s: float = 3
+    release_timeout_s: float = 5
+    kick_speed: float = 100
+    kick_time_s: float = 0.5
     jog_time_s: float = 1.0
     override_max_s: float = 10
     poll_interval_s: float = 0.02
@@ -46,7 +48,9 @@ def load(path=DEFAULT_PATH):
         translation_speed=float(sc.get("translation_speed", 50)),
         start_direction=str(sc.get("start_direction", "right")).lower(),
         max_stroke_s=float(sc.get("max_stroke_s", 120)),
-        release_timeout_s=float(sc.get("release_timeout_s", 3)),
+        release_timeout_s=float(sc.get("release_timeout_s", 5)),
+        kick_speed=float(sc.get("kick_speed", 100)),
+        kick_time_s=float(sc.get("kick_time_s", 0.5)),
         jog_time_s=float(sc.get("jog_time_s", 1.0)),
         override_max_s=float(sc.get("override_max_s", 10)),
         poll_interval_s=float(sc.get("poll_interval_s", 0.02)),
@@ -76,6 +80,8 @@ def validate(cfg):
         raise ValueError('start_direction must be "left" or "right"')
     if cfg.override_max_s < 0:
         raise ValueError("override_max_s must be >= 0")
-    for name in ("rotation_speed", "translation_speed"):
+    if cfg.kick_time_s < 0:
+        raise ValueError("kick_time_s must be >= 0")
+    for name in ("rotation_speed", "translation_speed", "kick_speed"):
         if not 0 <= getattr(cfg, name) <= 100:
             raise ValueError(f"{name} must be 0..100")

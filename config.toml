@@ -19,7 +19,10 @@ rotation_speed = 50      # percent, 0-100
 translation_speed = 50   # percent, 0-100
 start_direction = "right"
 max_stroke_s = 120       # safety: stop if no switch is reached within this time
-release_timeout_s = 3    # safety: after reversing, the switch must release within this time
+release_timeout_s = 5    # safety: after reversing, the switch must release within this time
+kick_speed = 100         # percent: short full-power kick whenever the translation motor starts
+                         # or reverses, to overcome static friction (0 = off)
+kick_time_s = 0.5        # how long the kick lasts, then back to the normal translation speed
 jog_time_s = 1.0         # how long one click on a jog button moves the rod
 override_max_s = 10      # override (switches ignored): auto-stop after this time, 0 = no limit
 poll_interval_s = 0.02   # how often the switches are read (s)

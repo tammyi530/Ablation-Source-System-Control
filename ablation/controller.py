@@ -39,6 +39,8 @@ class Controller:
         self._reverse_time = 0.0
         self._jog_end = 0.0
         self._override_end = None
+        self._kick_until = 0.0
+        self._last_dir = None
 
         self._thread = None
         self._running = False
@@ -186,6 +188,10 @@ class Controller:
             now = self.clock()
             self._debounce(raw)
 
+            if self._kick_until and now >= self._kick_until:
+                self._kick_until = 0.0
+                self._apply()  # kick over: back to the normal speed
+
             if self.mode == "error":
                 return
 
@@ -320,11 +326,20 @@ class Controller:
 
     def _apply(self):
         cfg = self.cfg
+        now = self.clock()
         rot = cfg.rotation_sign * self.rotation_speed / 100 if self.rotation_on else 0.0
+        # every start / reversal of the translation motor gets a short kick
+        if self.direction != self._last_dir:
+            if self.direction is not None and cfg.kick_time_s > 0 and cfg.kick_speed > 0:
+                self._kick_until = now + cfg.kick_time_s
+            self._last_dir = self.direction
+        speed = self.translation_speed
+        if self.direction is not None and now < self._kick_until:
+            speed = max(speed, cfg.kick_speed)
         if self.direction == "right":
-            trans = cfg.translation_sign * self.translation_speed / 100
+            trans = cfg.translation_sign * speed / 100
         elif self.direction == "left":
-            trans = -cfg.translation_sign * self.translation_speed / 100
+            trans = -cfg.translation_sign * speed / 100
         else:
             trans = 0.0
         self.rig.set_rotation(rot)

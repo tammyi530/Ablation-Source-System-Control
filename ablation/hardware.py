@@ -60,7 +60,8 @@ class SimRig:
     (+1 = right). Set true_sign=-1 to simulate a motor wired the other way round.
     """
 
-    def __init__(self, length=10.0, speed=1.0, start=5.0, true_sign=1, clock=time.monotonic):
+    def __init__(self, length=10.0, speed=1.0, start=5.0, true_sign=1, clock=time.monotonic,
+                 breakaway=0.0):
         self.length = length
         self.speed = speed          # position units per second at throttle 1
         self.x = start
@@ -69,13 +70,18 @@ class SimRig:
         self.rotation = 0.0
         self.translation = 0.0
         self.broken_switch = None   # "left" / "right" to simulate a dead switch
+        self.breakaway = breakaway  # static friction: |throttle| needed to start moving
+        self._moving = False
         self._t = clock()
 
     def _update(self):
         now = self.clock()
         dt = now - self._t
         self._t = now
-        self.x += self.translation * self.true_sign * self.speed * dt
+        if abs(self.translation) >= self.breakaway and self.translation != 0:
+            self._moving = True
+        if self._moving:
+            self.x += self.translation * self.true_sign * self.speed * dt
         # mechanical end stops a bit beyond the switches
         self.x = min(max(self.x, -0.5), self.length + 0.5)
 
@@ -85,7 +91,10 @@ class SimRig:
 
     def set_translation(self, throttle):
         self._update()
-        self.translation = _clip(throttle)
+        new = _clip(throttle)
+        if new == 0 or (new > 0) != (self.translation > 0):
+            self._moving = False  # stopped or reversed: static friction again
+        self.translation = new
 
     def read_switches(self):
         self._update()
