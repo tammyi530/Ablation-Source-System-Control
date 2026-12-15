@@ -23,6 +23,8 @@ release_timeout_s = 5    # safety: after reversing, the switch must release with
 kick_speed = 100         # percent: short full-power kick whenever the translation motor starts
                          # or reverses, to overcome static friction (0 = off)
 kick_time_s = 0.5        # how long the kick lasts, then back to the normal translation speed
+reverse_pause_s = 0.2    # brake (motor stopped) this long before reversing at a switch,
+                         # avoids the current spike of switching full forward -> full reverse
 jog_time_s = 1.0         # how long one click on a jog button moves the rod
 override_max_s = 10      # override (switches ignored): auto-stop after this time, 0 = no limit
 poll_interval_s = 0.02   # how often the switches are read (s)

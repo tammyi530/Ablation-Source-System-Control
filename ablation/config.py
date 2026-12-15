@@ -24,6 +24,7 @@ class Config:
     release_timeout_s: float = 5
     kick_speed: float = 100
     kick_time_s: float = 0.5
+    reverse_pause_s: float = 0.2
     jog_time_s: float = 1.0
     override_max_s: float = 10
     poll_interval_s: float = 0.02
@@ -51,6 +52,7 @@ def load(path=DEFAULT_PATH):
         release_timeout_s=float(sc.get("release_timeout_s", 5)),
         kick_speed=float(sc.get("kick_speed", 100)),
         kick_time_s=float(sc.get("kick_time_s", 0.5)),
+        reverse_pause_s=float(sc.get("reverse_pause_s", 0.2)),
         jog_time_s=float(sc.get("jog_time_s", 1.0)),
         override_max_s=float(sc.get("override_max_s", 10)),
         poll_interval_s=float(sc.get("poll_interval_s", 0.02)),
@@ -80,6 +82,8 @@ def validate(cfg):
         raise ValueError('start_direction must be "left" or "right"')
     if cfg.override_max_s < 0:
         raise ValueError("override_max_s must be >= 0")
+    if cfg.reverse_pause_s < 0:
+        raise ValueError("reverse_pause_s must be >= 0")
     if cfg.kick_time_s < 0:
         raise ValueError("kick_time_s must be >= 0")
     for name in ("rotation_speed", "translation_speed", "kick_speed"):

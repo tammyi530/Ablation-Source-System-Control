@@ -302,3 +302,23 @@ def test_kick_lasts_kick_time_then_normal_speed():
     assert rig.translation == 1.0
     run(ctrl, clock, 0.4)
     assert abs(rig.translation - 0.4) < 1e-9
+
+
+def test_reversal_brakes_then_kicks_then_normal_speed():
+    ctrl, rig, clock = make(start=9.0, translation_speed=50, kick_speed=100,
+                            kick_time_s=0.5, reverse_pause_s=0.2)
+    run(ctrl, clock, 0.1)
+    ctrl.start_scan("right")
+    trace = []
+    for _ in range(400):
+        clock.t += 0.01
+        ctrl.step()
+        trace.append(rig.translation)
+    i = next(k for k, v in enumerate(trace) if v <= 0)   # first non-forward output
+    assert trace[i] == 0.0                                # brake first
+    brake = [v for v in trace[i:] if v == 0.0]
+    assert 0.15 <= len(brake) * 0.01 <= 0.3               # ~0.2 s pause
+    after = [v for v in trace[i:] if v != 0.0]
+    assert after[0] == -1.0                               # then full kick backwards
+    assert after[-1] == -0.5                              # then normal speed
+    assert ctrl.status()["mode"] == "scan"

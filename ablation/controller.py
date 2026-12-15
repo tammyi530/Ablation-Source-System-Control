@@ -40,6 +40,7 @@ class Controller:
         self._jog_end = 0.0
         self._override_end = None
         self._kick_until = 0.0
+        self._pause_until = 0.0
         self._last_dir = None
 
         self._thread = None
@@ -188,6 +189,10 @@ class Controller:
             now = self.clock()
             self._debounce(raw)
 
+            if self._pause_until and now >= self._pause_until:
+                self._pause_until = 0.0
+                self._apply()  # pause over: start the new direction (with kick)
+
             if self._kick_until and now >= self._kick_until:
                 self._kick_until = 0.0
                 self._apply()  # kick over: back to the normal speed
@@ -248,13 +253,13 @@ class Controller:
             self.direction = "right"
             self.strokes += 1
             self._scan_reversals += 1
-            self._mark_reverse("left", now)
+            self._mark_reverse("left", now, pause=True)
             self._apply()
         elif self.direction == "right" and self.right:
             self.direction = "left"
             self.strokes += 1
             self._scan_reversals += 1
-            self._mark_reverse("right", now)
+            self._mark_reverse("right", now, pause=True)
             self._apply()
 
         if self._reversed_from and not self._released:
@@ -288,7 +293,9 @@ class Controller:
 
     # ---------- helpers (call with lock held) ----------
 
-    def _mark_reverse(self, side, now):
+    def _mark_reverse(self, side, now, pause=False):
+        if pause and self.cfg.reverse_pause_s > 0:
+            self._pause_until = now + self.cfg.reverse_pause_s
         self._reversed_from = side      # the switch behind us for this whole stroke
         self._released = False
         self._reverse_time = now
@@ -317,6 +324,7 @@ class Controller:
                 setattr(self, name, False)
 
     def _fail(self, msg):
+        self._pause_until = 0.0
         self.mode = "error"
         self.error = msg
         self.rotation_on = False
@@ -329,13 +337,17 @@ class Controller:
         now = self.clock()
         rot = cfg.rotation_sign * self.rotation_speed / 100 if self.rotation_on else 0.0
         # every start / reversal of the translation motor gets a short kick
+        pausing = self.direction is not None and now < self._pause_until
         if self.direction != self._last_dir:
             if self.direction is not None and cfg.kick_time_s > 0 and cfg.kick_speed > 0:
-                self._kick_until = now + cfg.kick_time_s
+                start = self._pause_until if pausing else now
+                self._kick_until = start + cfg.kick_time_s
             self._last_dir = self.direction
         speed = self.translation_speed
         if self.direction is not None and now < self._kick_until:
             speed = max(speed, cfg.kick_speed)
+        if pausing:
+            speed = 0.0  # brake before reversing
         if self.direction == "right":
             trans = cfg.translation_sign * speed / 100
         elif self.direction == "left":
