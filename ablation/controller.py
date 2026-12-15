@@ -151,6 +151,7 @@ class Controller:
                 "left": self.left,
                 "right": self.right,
                 "strokes": self.strokes,
+                "scan_reversals": self._scan_reversals,
                 "error": self.error,
                 "rotation_speed": self.rotation_speed,
                 "translation_speed": self.translation_speed,

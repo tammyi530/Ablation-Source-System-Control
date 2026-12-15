@@ -358,3 +358,16 @@ def test_short_flicker_of_switch_behind_is_ignored():
     rig.read_switches = flicker
     run(ctrl, clock, 20)
     assert ctrl.status()["mode"] == "scan", ctrl.status()["error"]
+
+
+def test_reversal_counter_restarts_with_each_scan():
+    ctrl, rig, clock = make(translation_speed=100)
+    run(ctrl, clock, 0.1)
+    ctrl.start_scan("right")
+    run(ctrl, clock, 40)
+    first = ctrl.status()["scan_reversals"]
+    assert first >= 3
+    ctrl.stop()
+    ctrl.start_scan("right")
+    assert ctrl.status()["scan_reversals"] == 0
+    assert ctrl.status()["strokes"] == first
