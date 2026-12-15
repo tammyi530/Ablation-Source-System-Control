@@ -108,8 +108,9 @@ class App:
         self.right_led.config(bg="red" if s["right"] else "gray80")
         direction = {"left": "← left", "right": "right →", None: "-"}[s["direction"]]
         self.info_lbl.config(
-            text=f"Direction: {direction}    Rotation: {'on' if s['rotation_on'] else 'off'}"
-                 f"    Reversals: {s['scan_reversals']} (total {s['strokes']})"
+            text=f"Direction: {direction}    Rotation: {'on' if s['rotation_on'] else 'off'}\n"
+                 f"Reversals this scan (since START): {s['scan_reversals']}\n"
+                 f"Reversals since program start: {s['strokes']}"
         )
         self.err_lbl.config(text=s["error"])
         if self.rot_var.get() != s["rotation_on"]:
