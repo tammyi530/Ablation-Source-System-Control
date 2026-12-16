@@ -9,7 +9,7 @@ rotation_sign = 1        # set to -1 to reverse the rotation direction
 translation_sign = 1     # set to -1 if "right" in the program moves the rod to the left
 
 [switches]
-left_gpio = 17           # BCM number of the left limit switch (physical pin 11)
+left_gpio = 16           # BCM number of the left limit switch (physical pin 36; GPIO 17 had a bad contact)
 right_gpio = 27          # BCM number of the right limit switch (physical pin 13)
 type = "NC"              # "NC": COM + NC wired, switch opens when hit (safer: broken wire = stop)
                          # "NO": COM + NO wired, switch closes to GND when hit

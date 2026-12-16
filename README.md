@@ -14,8 +14,8 @@ All settings (HAT, channels, GPIO pins, speeds, directions) are in `config.toml`
 |---|---|
 | Motors | Front panel connector **4/5**, top 4 pins → HAT 4 M1 (rotation) + M2 (translation) |
 | Motor power | **12 V**, jack below connector 4/5 (center +) |
-| Left switch | COM → GPIO 17 (pin 11), NC → GND (pin 9) |
-| Right switch | COM → GPIO 27 (pin 13), NC → GND (pin 14) |
+| Left switch | COM → GPIO 16 (pin 36, HAT hole #16), NC → GND |
+| Right switch | COM → GPIO 27 (pin 13, HAT hole #27), NC → GND |
 
 ## Install on the Pi (once)
 
